@@ -216,7 +216,8 @@ public final class Tables {
 
             Model model = models.computeIfAbsent(f.getUUID(), id -> new Model());
             model.seen = ticks;
-            model.update(level, f, job, key + "#" + job.version, s.getInt("baseY"), rotation, holo, budget);
+            model.update(level, f, job, key + "#" + job.version, s.getInt("baseY"), rotation, holo, budget,
+                    Layout.verticalStep(map.scale));
         }
     }
 

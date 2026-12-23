@@ -31,7 +31,7 @@ final class Model {
     long seen;
 
     void update(ServerLevel level, ItemFrame frame, ScanJob job, String data, int baseY, int rotation,
-                boolean hologram, int budget) {
+                boolean hologram, int budget, double verticalStep) {
         String wanted = data + "/" + baseY + "/" + rotation + "/" + hologram + "/" + budget;
         boolean intact = entities.values().stream().allMatch(e -> e.isAlive());
         if (wanted.equals(built) && intact) return;
@@ -43,7 +43,7 @@ final class Model {
         List<BlockState> palette = new ArrayList<>();
         palette.add(null);                                   // key 0 = empty
         Map<BlockState, Integer> keys = new HashMap<>();
-        int[] fine = Voxelizer.voxelize(job.data, baseY, job.step(), (state, biome) ->
+        int[] fine = Voxelizer.voxelize(job.data, baseY, verticalStep, (state, biome) ->
                 keys.computeIfAbsent(BlockLooks.of(Block.stateById(state), hologram), look -> {
                     palette.add(look);
                     return palette.size() - 1;

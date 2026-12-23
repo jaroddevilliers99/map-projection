@@ -43,7 +43,7 @@ public final class Boxes {
             for (int z = 0; z < res; z++)
                 for (int x = 0; x < res; x++) {
                     int i = x + res * (z + res * y);
-                    if (vox[i] == 0 || used[i] || hidden[i]) continue;
+                    if (vox[i] == 0 || used[i]) continue;
                     int key = vox[i], x1 = x + 1, z1 = z + 1, y1 = y + 1;
                     while (x1 < res && fits(vox, hidden, used, res, key, x1, y, z, x1 + 1, y + 1, z + 1)) x1++;
                     while (z1 < res && fits(vox, hidden, used, res, key, x, y, z1, x1, y + 1, z1 + 1)) z1++;
@@ -62,7 +62,7 @@ public final class Boxes {
             for (int z = z0; z < z1; z++)
                 for (int x = x0; x < x1; x++) {
                     int i = x + res * (z + res * y);
-                    if (!hidden[i] && (used[i] || vox[i] != key)) return false;
+                    if (used[i] || (!hidden[i] && vox[i] != key)) return false;
                 }
         return true;
     }
