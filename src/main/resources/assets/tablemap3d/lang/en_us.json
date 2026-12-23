@@ -1,0 +1,7 @@
+{
+  "screen.tablemap3d.title": "3D Map Table",
+  "screen.tablemap3d.scale": "Scale: %sx",
+  "screen.tablemap3d.start_y": "Start height (Y): ",
+  "screen.tablemap3d.colour": "Style: Full colour",
+  "screen.tablemap3d.hologram": "Style: Hologram"
+}

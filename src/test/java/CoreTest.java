@@ -1,0 +1,57 @@
+import com.tablemap3d.core.*;
+import java.util.*;
+
+public class CoreTest {
+    static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); System.out.println("ok  " + what); }
+
+    public static void main(String[] args) {
+        var g = Layout.grid(0, 0, 0, 1, 0, 0, 0, 0, 0, 0);
+        check(g.worldX(0) == -64 && g.worldX(127) == 63, "zoom 1 covers exactly the map");
+        var z = Layout.grid(0, 0, 0, 2, 0, 0, 0, 0, 0, 0);
+        check(z.worldX(0) == -32 && z.worldX(127) == 31, "zoom 2 shows the centre half");
+        var out = Layout.grid(0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0);
+        check(!out.inside(out.worldX(0), 0) && out.inside(0, 0), "zooming out leaves a margin inside the frame");
+
+        var a = Layout.grid(0, 0, 1, 1, 0, 0, 0, 2, 0, 2);
+        var b = Layout.grid(0, 0, 1, 1, 1, 0, 0, 2, 0, 2);
+        check(b.worldX(0) - a.worldX(127) == 2, "3x3 tiles join with no gap (scale 1)");
+        var za = Layout.grid(0, 0, 0, 4, 0, 1, 0, 2, 0, 2);
+        var zb = Layout.grid(0, 0, 0, 4, 1, 1, 0, 2, 0, 2);
+        check(Math.abs((za.originX() + 128 * za.step()) - zb.originX()) < 1e-9, "zoomed 3x3 is still continuous");
+        check(Math.abs((zb.originX() + 64 * zb.step()) - 128) < 1e-9, "3x3 zooms about the table centre");
+
+        check(Arrays.equals(Layout.tableToMap(1, 0, 1), new int[]{0, -1}), "turned map: east side of table is map north");
+        check(Arrays.equals(Layout.tableToMap(3, 2, 4), new int[]{3, 2}), "four turns is no turn");
+
+        TileData t = new TileData();
+        t.runs[0] = new TileData.Run[]{new TileData.Run(150, 152, 7), new TileData.Run(-64, 70, 1)};
+        t.runs[5] = new TileData.Run[0];
+        TileData back = TileData.decode(t.encode());
+        check(Arrays.equals(back.runs[0], t.runs[0]) && back.runs[5].length == 0 && back.runs[1] == null, "data round trip");
+
+        int layer = TileData.COLUMNS;
+        int[] low = Voxelizer.voxelize(t, 64, 1, (s, bi) -> s);
+        check(low[0] == 1 && low[layer * 5] == 1 && low[layer * 6] == 0, "house level: ground to y69, sky base is above window");
+        int[] sky = Voxelizer.voxelize(t, 140, 1, (s, bi) -> s);
+        check(sky[0] == 0 && sky[layer * 10] == 7 && sky[layer * 12] == 0, "sky base level: only the floating base");
+        int[] tall = Voxelizer.voxelize(t, -64, 1, (s, bi) -> s);
+        check(tall.length == layer * Layout.MAX_LAYERS, "height is hard capped");
+        check((1.0 / 16) + Layout.MAX_LAYERS / 128.0 <= 0.7, "model top is within 0.7 block");
+
+        int[] vox = new int[layer * Layout.MAX_LAYERS];
+        Arrays.fill(vox, 0, layer, 3);
+        List<Mesher.Face> faces = new ArrayList<>();
+        int[] max = new int[3];
+        Mesher.mesh(vox, (f, k, p, q, r, s) -> {
+            faces.add(f);
+            for (int[] c : new int[][]{p, q, r, s}) for (int i = 0; i < 3; i++) max[i] = Math.max(max[i], c[i]);
+            // winding: cross product must point along the face normal
+            int ux = q[0]-p[0], uy = q[1]-p[1], uz = q[2]-p[2], vx = r[0]-p[0], vy = r[1]-p[1], vz = r[2]-p[2];
+            int n = switch (f) { case UP -> uz*vx-ux*vz; case DOWN -> -(uz*vx-ux*vz); case EAST -> uy*vz-uz*vy;
+                                 case WEST -> -(uy*vz-uz*vy); case SOUTH -> ux*vy-uy*vx; case NORTH -> -(ux*vy-uy*vx); };
+            if (n <= 0) throw new AssertionError("winding " + f);
+        });
+        check(faces.size() == 5, "flat 128x128 ground merges into 5 quads (from " + layer + " columns)");
+        check(max[0] == 128 && max[1] == 1 && max[2] == 128, "mesh never leaves the frame");
+    }
+}
