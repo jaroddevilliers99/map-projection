@@ -40,7 +40,6 @@ final class ScanJob {
     private long nextPassAt, lastPublish;
     private CompletableFuture<Optional<CompoundTag>> pending;
     long version = 1, lastUsed;
-    private byte[] encoded;
 
     ScanJob(ServerLevel level, Layout.Grid grid) {
         this.level = level;
@@ -63,9 +62,9 @@ final class ScanJob {
         load();
     }
 
-    byte[] encoded() {
-        if (encoded == null) encoded = data.encode();
-        return encoded;
+    /** World blocks per finest voxel. */
+    double step() {
+        return grid.step();
     }
 
     /** budget[0] = columns left this tick, budget[1] = disk chunk loads left this tick. */
@@ -98,7 +97,6 @@ final class ScanJob {
         if (changed && (done || now - lastPublish >= 40)) {
             changed = false;
             unsaved = true;
-            encoded = null;
             version++;
             lastPublish = now;
         }

@@ -1,6 +1,6 @@
 package com.tablemap3d.core;
 
-/** Cuts the height window out of the columns. Result index = x + 128*(z + 128*y). 0 = empty. */
+/** Cuts the height window out of the columns. Result index = x + 64*(z + 64*y). 0 = empty. */
 public final class Voxelizer {
     private Voxelizer() {}
 

@@ -1,21 +1,22 @@
-# Table Map 3D (Minecraft 1.20.1, Forge 47+)
+# Table Map 3D (Minecraft 1.20.1, server-side Forge 47+)
 
 Put a filled map in an item frame on top of a block and it becomes a 3D model of that area,
 never more than 0.7 of a block tall. Maps on walls are unchanged.
 
-- **Sneak + right-click** any map on the table: Scale slider, Start height slider, style button.
+**Install on the server only.** Players join with a normal, unmodded 1.20.1 game.
+For single player, put it in your own Forge `mods` folder.
+
+- **Sneak + right-click** any map on the table to open the control panel:
+  top row = scale, middle row = start height, bottom row = fine steps and style.
 - Maps touching each other form one table. The first one placed sets the scale, area and orientation.
-- Install on both the server and every player's game (single player: just drop it in `mods`).
 
 ## Get the .jar
-**GitHub:** push this folder to a repository, open the *Actions* tab, open the latest run and
-download `tablemap3d-mod`.
-
-**On your PC:** install JDK 17, open a terminal in this folder and run `gradlew build`
-(`./gradlew build` on Mac/Linux). The jar appears in `build/libs`.
+Open the repository's **Actions** tab, open the latest green run and download `tablemap3d-mod`.
+Unzip it and put the jar in the server's `mods` folder.
 
 ## Notes
-- Areas never generated in your world stay blank; the mod does not create new terrain.
-- Large zoomed-out maps fill in gradually.
-- Flowers, torches and other walk-through details are left out.
-- Hologram light is real but white (vanilla has no coloured block light); the blue glow is drawn.
+- The model is made of block display entities. Bigger tables use coarser detail to limit lag.
+- Areas never generated in your world stay blank; no new terrain is created.
+- Water shows as blue glass, chests as planks; flowers and torches are left out.
+- Grass and leaf tint follows the biome where the table stands.
+- Hologram light is white (vanilla has no coloured block light); the blue comes from the model and particles.

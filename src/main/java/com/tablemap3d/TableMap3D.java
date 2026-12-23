@@ -8,7 +8,6 @@ public final class TableMap3D {
     public static final String ID = "tablemap3d";
 
     public TableMap3D() {
-        Net.register();
         MinecraftForge.EVENT_BUS.register(Tables.class);
     }
 }

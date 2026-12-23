@@ -6,19 +6,19 @@ public class CoreTest {
 
     public static void main(String[] args) {
         var g = Layout.grid(0, 0, 0, 1, 0, 0, 0, 0, 0, 0);
-        check(g.worldX(0) == -64 && g.worldX(127) == 63, "zoom 1 covers exactly the map");
+        check(g.worldX(0) == -63 && g.worldX(63) == 63, "zoom 1 covers exactly the map");
         var z = Layout.grid(0, 0, 0, 2, 0, 0, 0, 0, 0, 0);
-        check(z.worldX(0) == -32 && z.worldX(127) == 31, "zoom 2 shows the centre half");
+        check(z.worldX(0) == -32 && z.worldX(63) == 31, "zoom 2 shows the centre half");
         var out = Layout.grid(0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0);
         check(!out.inside(out.worldX(0), 0) && out.inside(0, 0), "zooming out leaves a margin inside the frame");
 
         var a = Layout.grid(0, 0, 1, 1, 0, 0, 0, 2, 0, 2);
         var b = Layout.grid(0, 0, 1, 1, 1, 0, 0, 2, 0, 2);
-        check(b.worldX(0) - a.worldX(127) == 2, "3x3 tiles join with no gap (scale 1)");
+        check(Math.abs(a.originX() + 64 * a.step() - b.originX()) < 1e-9, "3x3 tiles join with no gap");
         var za = Layout.grid(0, 0, 0, 4, 0, 1, 0, 2, 0, 2);
         var zb = Layout.grid(0, 0, 0, 4, 1, 1, 0, 2, 0, 2);
-        check(Math.abs((za.originX() + 128 * za.step()) - zb.originX()) < 1e-9, "zoomed 3x3 is still continuous");
-        check(Math.abs((zb.originX() + 64 * zb.step()) - 128) < 1e-9, "3x3 zooms about the table centre");
+        check(Math.abs(za.originX() + 64 * za.step() - zb.originX()) < 1e-9, "zoomed 3x3 is still continuous");
+        check(Math.abs(zb.originX() + 32 * zb.step() - 128) < 1e-9, "3x3 zooms about the table centre");
 
         check(Arrays.equals(Layout.tableToMap(1, 0, 1), new int[]{0, -1}), "turned map: east side of table is map north");
         check(Arrays.equals(Layout.tableToMap(3, 2, 4), new int[]{3, 2}), "four turns is no turn");
@@ -36,22 +36,34 @@ public class CoreTest {
         check(sky[0] == 0 && sky[layer * 10] == 7 && sky[layer * 12] == 0, "sky base level: only the floating base");
         int[] tall = Voxelizer.voxelize(t, -64, 1, (s, bi) -> s);
         check(tall.length == layer * Layout.MAX_LAYERS, "height is hard capped");
-        check((1.0 / 16) + Layout.MAX_LAYERS / 128.0 <= 0.7, "model top is within 0.7 block");
 
-        int[] vox = new int[layer * Layout.MAX_LAYERS];
+        int r = Layout.RES, h = Layout.MAX_LAYERS;
+        int[] vox = new int[layer * h];
         Arrays.fill(vox, 0, layer, 3);
-        List<Mesher.Face> faces = new ArrayList<>();
-        int[] max = new int[3];
-        Mesher.mesh(vox, (f, k, p, q, r, s) -> {
-            faces.add(f);
-            for (int[] c : new int[][]{p, q, r, s}) for (int i = 0; i < 3; i++) max[i] = Math.max(max[i], c[i]);
-            // winding: cross product must point along the face normal
-            int ux = q[0]-p[0], uy = q[1]-p[1], uz = q[2]-p[2], vx = r[0]-p[0], vy = r[1]-p[1], vz = r[2]-p[2];
-            int n = switch (f) { case UP -> uz*vx-ux*vz; case DOWN -> -(uz*vx-ux*vz); case EAST -> uy*vz-uz*vy;
-                                 case WEST -> -(uy*vz-uz*vy); case SOUTH -> ux*vy-uy*vx; case NORTH -> -(ux*vy-uy*vx); };
-            if (n <= 0) throw new AssertionError("winding " + f);
-        });
-        check(faces.size() == 5, "flat 128x128 ground merges into 5 quads (from " + layer + " columns)");
-        check(max[0] == 128 && max[1] == 1 && max[2] == 128, "mesh never leaves the frame");
+        check(Boxes.merge(vox, r, h).size() == 1, "flat ground is a single entity");
+
+        Random random = new Random(1);
+        for (int zz = 0; zz < r; zz++) for (int xx = 0; xx < r; xx++) {
+            int top = 1 + random.nextInt(6);
+            for (int y = 0; y < h; y++) vox[xx + r * (zz + r * y)] = y < top ? 1 + (y == top - 1 ? 1 : 0) : 0;
+        }
+        var boxes = Boxes.merge(vox, r, h);
+        int[] painted = new int[vox.length];
+        for (var bx : boxes) for (int y = bx.y0(); y < bx.y1(); y++) for (int zz = bx.z0(); zz < bx.z1(); zz++)
+            for (int xx = bx.x0(); xx < bx.x1(); xx++) painted[xx + r * (zz + r * y)] = bx.key();
+        boolean same = true;
+        for (int i = 0; i < vox.length; i++) {
+            if ((vox[i] == 0) != (painted[i] == 0)) same = false;
+            int y = i / layer;
+            boolean top = y == h - 1 || vox[i + layer] == 0;
+            if (top && vox[i] != painted[i]) same = false;
+        }
+        check(same, "boxes keep the exact shape and every top colour (" + boxes.size() + " boxes)");
+
+        int[] half = Boxes.downsample(vox, 2);
+        check(half.length == (r / 2) * (r / 2) * (h / 2), "coarse level for big tables");
+        var turned = Boxes.rotate(new Boxes.Box(0, 0, 0, 2, 1, 1, 1), 1, r);
+        check(turned.x0() == r - 1 && turned.x1() == r && turned.z0() == 0 && turned.z1() == 2, "rotation stays inside the frame");
+        check(1.0 / 16 + h / (double) r <= 0.7, "model top is within 0.7 block");
     }
 }

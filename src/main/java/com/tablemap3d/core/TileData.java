@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.*;
 
-/** 128x128 columns, each a list of solid vertical runs, so floating bases stay floating. */
+/** 64x64 columns, each a list of solid vertical runs, so floating bases stay floating. */
 public final class TileData {
     public static final int COLUMNS = Layout.RES * Layout.RES;
     public static final int MAX_RUNS = 24;

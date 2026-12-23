@@ -2,8 +2,9 @@ package com.tablemap3d.core;
 
 /** Where each tile of a table looks in the world. "Map space" is north-up. */
 public final class Layout {
-    public static final int RES = 128;          // voxels per block, horizontally
-    public static final int MAX_LAYERS = 81;    // 1/16 frame + 81/128 = 0.695 block, under 0.7
+    public static final int RES = 64;           // finest voxels per block, horizontally
+    public static final int MAX_LAYERS = 40;    // 1/16 frame + 40/64 = 0.6875 block, under 0.7
+    public static final int MAP_PIXELS = 128;
     public static final double MIN_ZOOM = 0.25, MAX_ZOOM = 16;
 
     private Layout() {}
@@ -31,10 +32,10 @@ public final class Layout {
     public static Grid grid(int centerX, int centerZ, int mapScale, double zoom,
                             int u, int v, int minU, int maxU, int minV, int maxV) {
         zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
-        double span = RES << mapScale;
+        double span = MAP_PIXELS << mapScale;
         double midU = (minU + maxU) / 2.0, midV = (minV + maxV) / 2.0;
         double wx = centerX + midU * span, wz = centerZ + midV * span;
-        double step = (1 << mapScale) / zoom;
+        double step = span / RES / zoom;
         double halfW = (maxU - minU + 1) * span / 2, halfH = (maxV - minV + 1) * span / 2;
         return new Grid(wx + ((u - midU) * RES - RES / 2.0) * step,
                         wz + ((v - midV) * RES - RES / 2.0) * step,

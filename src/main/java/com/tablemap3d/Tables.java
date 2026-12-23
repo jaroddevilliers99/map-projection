@@ -18,22 +18,20 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.*;
 
-/** Server side: finds floor-map tables, keeps their settings and streams tiles to nearby players. */
+/** Server side: finds floor-map tables, keeps their settings and builds their models while players are near. */
 public final class Tables {
     private static final String TAG = "tablemap3d", LIT = "tablemap3d_lit";
-    private static final int PERIOD = 10, VIEW_DISTANCE = 48, LIGHT_LEVEL = 10;
+    private static final int PERIOD = 10, VIEW_DISTANCE = 32, LIGHT_LEVEL = 10;
 
     private static final Set<ItemFrame> frames = new HashSet<>();
     private static final Map<String, ScanJob> jobs = new LinkedHashMap<>();
-    private record Sent(String version, long tick) {}
-    private static final Map<UUID, Map<Integer, Sent>> sent = new HashMap<>();
+    private static final Map<UUID, Model> models = new HashMap<>();
     private static long ticks;
 
     private static boolean isTableMap(ItemFrame f) {
@@ -42,7 +40,10 @@ public final class Tables {
 
     @SubscribeEvent
     public static void join(EntityJoinLevelEvent e) {
-        if (!e.getLevel().isClientSide && e.getEntity() instanceof ItemFrame f) frames.add(f);
+        if (e.getLevel().isClientSide) return;
+        if (e.getEntity() instanceof ItemFrame f) frames.add(f);
+        // model pieces are rebuilt on demand, so any that were saved to disk are stale
+        if (e.loadedFromDisk() && e.getEntity().getTags().contains(Model.TAG)) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -58,23 +59,25 @@ public final class Tables {
         if (!(e.getTarget() instanceof ItemFrame f) || !e.getEntity().isShiftKeyDown() || !isTableMap(f)) return;
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
-        if (e.getEntity() instanceof ServerPlayer p && p.mayBuild()) {
-            List<ItemFrame> group = group(f);
-            ItemFrame root = root(group);
-            CompoundTag s = settings(root);
-            Net.send(p, new Net.Open(f.getId(), s.getFloat("zoom"), s.getInt("baseY"), s.getBoolean("holo")));
-        }
+        if (e.getEntity() instanceof ServerPlayer p && p.mayBuild()) ControlMenu.open(p, f);
     }
 
-    static void apply(ServerPlayer p, Net.Apply m) {
-        if (!p.mayBuild() || !(p.level().getEntity(m.entity()) instanceof ItemFrame f)
-                || !isTableMap(f) || p.distanceToSqr(f) > 100 || !Float.isFinite(m.zoom())) return;
+    /** Current table settings, read from its first map. */
+    static CompoundTag current(ItemFrame f) {
+        return settings(root(group(f))).copy();
+    }
+
+    /** Applies to every map on the table. Returns false if the frame or player no longer qualifies. */
+    static boolean apply(ServerPlayer p, ItemFrame f, float zoom, int baseY, boolean hologram) {
+        if (!p.mayBuild() || p.level() != f.level() || !isTableMap(f) || p.distanceToSqr(f) > 100) return false;
         for (ItemFrame member : group(f)) {
             CompoundTag s = settings(member);
-            s.putFloat("zoom", (float) Mth.clamp(m.zoom(), Layout.MIN_ZOOM, Layout.MAX_ZOOM));
-            s.putInt("baseY", Mth.clamp(m.baseY(), -64, 319));
-            s.putBoolean("holo", m.hologram());
+            s.putFloat("zoom", (float) Mth.clamp(zoom, Layout.MIN_ZOOM, Layout.MAX_ZOOM));
+            s.putInt("baseY", Mth.clamp(baseY, -64, 319));
+            s.putBoolean("holo", hologram);
         }
+        update(p.server);
+        return true;
     }
 
     private static CompoundTag settings(ItemFrame f) {
@@ -124,6 +127,7 @@ public final class Tables {
         if (e.phase != TickEvent.Phase.END) return;
         ticks++;
         if (ticks % PERIOD == 0) update(e.getServer());
+        if (ticks % 4 == 0) models.values().forEach(m -> m.sparkle(ticks));
 
         int[] budget = {6000, 2};   // columns and disk loads per tick, shared by all maps
         List<String> order = new ArrayList<>(jobs.keySet());
@@ -159,6 +163,12 @@ public final class Tables {
             }
         });
 
+        models.values().removeIf(model -> {
+            if (model.seen == ticks) return false;
+            model.remove();
+            return true;
+        });
+
         jobs.values().removeIf(job -> {
             if (ticks - job.lastUsed < 600) return false;
             job.save();
@@ -187,6 +197,8 @@ public final class Tables {
         }
 
         boolean holo = s.getBoolean("holo");
+        // the whole table shares one entity budget, so big tables use coarser voxels
+        int budget = Math.max(250, Math.min(2000, 6000 / group.size()));
         for (ItemFrame f : group) {
             CompoundTag own = settings(f);
             // lock every tile to the root's settings, so they survive the root being removed
@@ -202,19 +214,9 @@ public final class Tables {
             ScanJob job = jobs.computeIfAbsent(key, k -> new ScanJob(target, grid));
             job.lastUsed = ticks;
 
-            for (ServerPlayer p : level.players()) {
-                if (p.distanceToSqr(f) >= VIEW_DISTANCE * VIEW_DISTANCE) {
-                    sent.getOrDefault(p.getUUID(), new HashMap<>()).remove(f.getId());
-                    continue;
-                }
-                String have = key + "#" + job.version;
-                Map<Integer, Sent> mine = sent.computeIfAbsent(p.getUUID(), u -> new HashMap<>());
-                Sent last = mine.get(f.getId());
-                boolean fresh = last == null || !last.version.equals(have) || ticks - last.tick > PERIOD;
-                mine.put(f.getId(), new Sent(have, ticks));
-                Net.send(p, new Net.Tile(f.getId(), holo, s.getInt("baseY"), grid.step(), rotation,
-                        ((long) key.hashCode() << 32) | job.version, fresh ? job.encoded() : new byte[0]));
-            }
+            Model model = models.computeIfAbsent(f.getUUID(), id -> new Model());
+            model.seen = ticks;
+            model.update(level, f, job, key + "#" + job.version, s.getInt("baseY"), rotation, holo, budget);
         }
     }
 
@@ -233,25 +235,11 @@ public final class Tables {
     }
 
     @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
-        sent.remove(e.getEntity().getUUID());
-    }
-
-    @SubscribeEvent
-    public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        sent.remove(e.getEntity().getUUID());
-    }
-
-    @SubscribeEvent
-    public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        sent.remove(e.getEntity().getUUID());
-    }
-
-    @SubscribeEvent
     public static void stopping(ServerStoppingEvent e) {
+        models.values().forEach(Model::remove);
+        models.clear();
         jobs.values().forEach(ScanJob::save);
         jobs.clear();
         frames.clear();
-        sent.clear();
     }
 }
