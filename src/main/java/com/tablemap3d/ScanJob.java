@@ -62,11 +62,6 @@ final class ScanJob {
         load();
     }
 
-    /** World blocks per finest voxel. */
-    double step() {
-        return grid.step();
-    }
-
     /** budget[0] = columns left this tick, budget[1] = disk chunk loads left this tick. */
     void tick(long now, int[] budget) {
         if (now < nextPassAt) return;

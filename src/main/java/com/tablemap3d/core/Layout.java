@@ -9,6 +9,16 @@ public final class Layout {
 
     private Layout() {}
 
+    /**
+     * World blocks represented by one vertical voxel. User zoom only changes the horizontal
+     * sampling window; tying height to the vanilla map scale keeps terrain from flattening
+     * or growing when the zoom control is changed.
+     */
+    public static double verticalStep(int mapScale) {
+        int safeScale = Math.max(0, Math.min(4, mapScale));
+        return (MAP_PIXELS << safeScale) / (double) RES;
+    }
+
     /** Table offset -> map-space offset, for a root map turned r quarter turns clockwise. */
     public static int[] tableToMap(int x, int z, int r) {
         for (int i = 0; i < (r & 3); i++) { int t = x; x = z; z = -t; }
