@@ -46,7 +46,7 @@ public class CoreTest {
         int[] vox = new int[layer * h];
         Arrays.fill(vox, 0, layer, 3);
         var flatBoxes = Boxes.merge(vox, r, h);
-        int flatVolume = flatBoxes.stream().mapToInt(b -> (box.x1()-box.x0()) * (box.y1()-box.y0()) * (box.z1()-box.z0())).sum();
+        int flatVolume = flatBoxes.stream().mapToInt(box -> (box.x1()-box.x0()) * (box.y1()-box.y0()) * (box.z1()-box.z0())).sum();
         check(flatVolume == r * r && flatBoxes.stream().allMatch(box ->
                 box.x1()-box.x0() <= Boxes.MAX_BOX_EDGE && box.y1()-box.y0() <= Boxes.MAX_BOX_EDGE &&
                 box.z1()-box.z0() <= Boxes.MAX_BOX_EDGE), "flat ground uses bounded, non-stretched display boxes");
