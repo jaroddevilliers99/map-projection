@@ -46,10 +46,10 @@ public class CoreTest {
         int[] vox = new int[layer * h];
         Arrays.fill(vox, 0, layer, 3);
         var flatBoxes = Boxes.merge(vox, r, h);
-        int flatVolume = flatBoxes.stream().mapToInt(b -> (b.x1()-b.x0()) * (b.y1()-b.y0()) * (b.z1()-b.z0())).sum();
-        check(flatVolume == r * r && flatBoxes.stream().allMatch(b ->
-                b.x1()-b.x0() <= Boxes.MAX_BOX_EDGE && b.y1()-b.y0() <= Boxes.MAX_BOX_EDGE &&
-                b.z1()-b.z0() <= Boxes.MAX_BOX_EDGE), "flat ground uses bounded, non-stretched display boxes");
+        int flatVolume = flatBoxes.stream().mapToInt(b -> (box.x1()-box.x0()) * (box.y1()-box.y0()) * (box.z1()-box.z0())).sum();
+        check(flatVolume == r * r && flatBoxes.stream().allMatch(box ->
+                box.x1()-box.x0() <= Boxes.MAX_BOX_EDGE && box.y1()-box.y0() <= Boxes.MAX_BOX_EDGE &&
+                box.z1()-box.z0() <= Boxes.MAX_BOX_EDGE), "flat ground uses bounded, non-stretched display boxes");
 
         Random random = new Random(1);
         for (int zz = 0; zz < r; zz++) for (int xx = 0; xx < r; xx++) {
@@ -67,8 +67,8 @@ public class CoreTest {
             boolean top = y == h - 1 || vox[i + layer] == 0;
             if (top && vox[i] != painted[i]) same = false;
         }
-        boolean bounded = boxes.stream().allMatch(b -> b.x1()-b.x0() <= Boxes.MAX_BOX_EDGE &&
-                b.y1()-b.y0() <= Boxes.MAX_BOX_EDGE && b.z1()-b.z0() <= Boxes.MAX_BOX_EDGE);
+        boolean bounded = boxes.stream().allMatch(box -> box.x1()-box.x0() <= Boxes.MAX_BOX_EDGE &&
+                box.y1()-box.y0() <= Boxes.MAX_BOX_EDGE && box.z1()-box.z0() <= Boxes.MAX_BOX_EDGE);
         check(same && bounded, "boxes preserve voxel coverage, top colours and bounded proportions (" + boxes.size() + " boxes)");
 
         int[] half = Boxes.downsample(vox, 2);
