@@ -25,8 +25,8 @@ public final class ModNetwork {
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(TableMap3D.ID, "main"))
             .networkProtocolVersion(() -> PROTOCOL)
-            .clientAcceptedVersions(version -> true)
-            .serverAcceptedVersions(version -> true)
+            .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(PROTOCOL))
+            .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(PROTOCOL))
             .simpleChannel();
 
     private static boolean registered;
