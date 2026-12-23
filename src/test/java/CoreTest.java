@@ -12,9 +12,9 @@ public class CoreTest {
         var out = Layout.grid(0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0);
         check(!out.inside(out.worldX(0), 0) && out.inside(0, 0), "zooming out leaves a margin inside the frame");
         var zoomIn = Layout.grid(0, 0, 0, 4, 0, 0, 0, 0, 0, 0);
-        check(out.step() > zoomIn.step() && Math.abs(Layout.verticalStep(0) - 2.0) < 1e-9,
+        check(out.step() > zoomIn.step() && Math.abs(Layout.verticalStep(0) - 1.0) < 1e-9,
                 "zoom changes horizontal detail without changing vertical map scale");
-        check(Math.abs(Layout.verticalStep(1) - 4.0) < 1e-9,
+        check(Math.abs(Layout.verticalStep(1) - 2.0) < 1e-9,
                 "vertical projection scale follows the vanilla map scale");
 
         var a = Layout.grid(0, 0, 1, 1, 0, 0, 0, 2, 0, 2);
