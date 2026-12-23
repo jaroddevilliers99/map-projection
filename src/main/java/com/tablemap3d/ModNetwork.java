@@ -27,7 +27,6 @@ public final class ModNetwork {
             .networkProtocolVersion(() -> PROTOCOL)
             .clientAcceptedVersions(version -> true)
             .serverAcceptedVersions(version -> true)
-            .optional()
             .simpleChannel();
 
     private static boolean registered;
@@ -39,10 +38,10 @@ public final class ModNetwork {
         registered = true;
         CHANNEL.registerMessage(0, OpenControlsPacket.class,
                 OpenControlsPacket::encode, OpenControlsPacket::decode,
-                OpenControlsPacket::handle, NetworkDirection.PLAY_TO_CLIENT);
+                OpenControlsPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(1, UpdateControlsPacket.class,
                 UpdateControlsPacket::encode, UpdateControlsPacket::decode,
-                UpdateControlsPacket::handle, NetworkDirection.PLAY_TO_SERVER);
+                UpdateControlsPacket::handle, java.util.Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
     static void openControls(ServerPlayer player, ItemFrame frame) {
