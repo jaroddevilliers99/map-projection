@@ -27,7 +27,7 @@ import java.util.*;
 /** Server side: finds floor-map tables, keeps their settings and builds their models while players are near. */
 public final class Tables {
     private static final String TAG = "tablemap3d", LIT = "tablemap3d_lit";
-    private static final int PERIOD = 10, VIEW_DISTANCE = 32, LIGHT_LEVEL = 10;
+    private static final int PERIOD = 4, VIEW_DISTANCE = 32, LIGHT_LEVEL = 10;
 
     private static final Set<ItemFrame> frames = new HashSet<>();
     private static final Map<String, ScanJob> jobs = new LinkedHashMap<>();
@@ -59,7 +59,10 @@ public final class Tables {
         if (!(e.getTarget() instanceof ItemFrame f) || !e.getEntity().isShiftKeyDown() || !isTableMap(f)) return;
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
-        if (e.getEntity() instanceof ServerPlayer p && p.mayBuild()) ControlMenu.open(p, f);
+        if (e.getEntity() instanceof ServerPlayer p && p.mayBuild()) {
+            if (ModNetwork.CHANNEL.isRemotePresent(p.connection.connection)) ModNetwork.openControls(p, f);
+            else ControlMenu.open(p, f);
+        }
     }
 
     /** Current table settings, read from its first map. */
@@ -78,6 +81,13 @@ public final class Tables {
         }
         update(p.server);
         return true;
+    }
+
+    static boolean apply(ServerPlayer player, UUID frameId, float zoom, int baseY, boolean hologram) {
+        for (ItemFrame frame : frames) {
+            if (frame.getUUID().equals(frameId)) return apply(player, frame, zoom, baseY, hologram);
+        }
+        return false;
     }
 
     private static CompoundTag settings(ItemFrame f) {

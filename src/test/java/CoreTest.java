@@ -45,7 +45,11 @@ public class CoreTest {
         int r = Layout.RES, h = Layout.MAX_LAYERS;
         int[] vox = new int[layer * h];
         Arrays.fill(vox, 0, layer, 3);
-        check(Boxes.merge(vox, r, h).size() == 1, "flat ground is a single entity");
+        var flatBoxes = Boxes.merge(vox, r, h);
+        int flatVolume = flatBoxes.stream().mapToInt(b -> (b.x1()-b.x0()) * (b.y1()-b.y0()) * (b.z1()-b.z0())).sum();
+        check(flatVolume == r * r && flatBoxes.stream().allMatch(b ->
+                b.x1()-b.x0() <= Boxes.MAX_BOX_EDGE && b.y1()-b.y0() <= Boxes.MAX_BOX_EDGE &&
+                b.z1()-b.z0() <= Boxes.MAX_BOX_EDGE), "flat ground uses bounded, non-stretched display boxes");
 
         Random random = new Random(1);
         for (int zz = 0; zz < r; zz++) for (int xx = 0; xx < r; xx++) {
@@ -63,12 +67,14 @@ public class CoreTest {
             boolean top = y == h - 1 || vox[i + layer] == 0;
             if (top && vox[i] != painted[i]) same = false;
         }
-        check(same, "boxes keep the exact shape and every top colour (" + boxes.size() + " boxes)");
+        boolean bounded = boxes.stream().allMatch(b -> b.x1()-b.x0() <= Boxes.MAX_BOX_EDGE &&
+                b.y1()-b.y0() <= Boxes.MAX_BOX_EDGE && b.z1()-b.z0() <= Boxes.MAX_BOX_EDGE);
+        check(same && bounded, "boxes preserve voxel coverage, top colours and bounded proportions (" + boxes.size() + " boxes)");
 
         int[] half = Boxes.downsample(vox, 2);
         check(half.length == (r / 2) * (r / 2) * (h / 2), "coarse level for big tables");
         var turned = Boxes.rotate(new Boxes.Box(0, 0, 0, 2, 1, 1, 1), 1, r);
         check(turned.x0() == r - 1 && turned.x1() == r && turned.z0() == 0 && turned.z1() == 2, "rotation stays inside the frame");
-        check(1.0 / 16 + h / (double) r <= 0.7, "model top is within 0.7 block");
+        check(h / (double) r <= 0.5, "model relief is contained within a half-block slab");
     }
 }

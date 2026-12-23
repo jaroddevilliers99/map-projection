@@ -3,20 +3,20 @@ package com.tablemap3d.core;
 /** Where each tile of a table looks in the world. "Map space" is north-up. */
 public final class Layout {
     public static final int RES = 64;           // finest voxels per block, horizontally
-    public static final int MAX_LAYERS = 40;    // 1/16 frame + 40/64 = 0.6875 block, under 0.7
+    public static final int MAX_LAYERS = 32;    // 32/64 = a half-block slab of vertical relief
     public static final int MAP_PIXELS = 128;
     public static final double MIN_ZOOM = 0.25, MAX_ZOOM = 16;
 
     private Layout() {}
 
     /**
-     * World blocks represented by one vertical voxel. User zoom only changes the horizontal
-     * sampling window; tying height to the vanilla map scale keeps terrain from flattening
-     * or growing when the zoom control is changed.
+     * World blocks represented by one vertical voxel. Vertical relief is exaggerated 2x
+     * relative to the unzoomed map sampling so typical terrain uses more of the half-block
+     * model volume. The user zoom slider never changes this value.
      */
     public static double verticalStep(int mapScale) {
         int safeScale = Math.max(0, Math.min(4, mapScale));
-        return (MAP_PIXELS << safeScale) / (double) RES;
+        return (MAP_PIXELS << safeScale) / (double) (RES * 2);
     }
 
     /** Table offset -> map-space offset, for a root map turned r quarter turns clockwise. */

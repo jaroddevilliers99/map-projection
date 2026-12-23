@@ -19,7 +19,8 @@ import java.util.*;
 /** The block display entities that make up one map's 3D model. Vanilla clients render them. */
 final class Model {
     static final String TAG = "tablemap3d_model";
-    private static final DustParticleOptions BLUE = new DustParticleOptions(new Vector3f(0.2f, 0.6f, 1f), 0.35f);
+    private static final DustParticleOptions BLUE = new DustParticleOptions(new Vector3f(0.08f, 0.30f, 1f), 0.28f);
+    private static final DustParticleOptions CYAN = new DustParticleOptions(new Vector3f(0.12f, 0.92f, 1f), 0.24f);
 
     private record Piece(Boxes.Box box, int res, boolean hologram) {}
 
@@ -114,12 +115,32 @@ final class Model {
         return list;
     }
 
-    /** Hologram only: blue motes in a scan line that sweeps across the table. */
+    /** VHS-style hologram: a cyan scan sweep, blue persistence motes and occasional signal noise. */
     void sparkle(long ticks) {
         if (!hologram || level == null) return;
-        double z = (ticks % 40) / 40.0;
-        double y = pos.getY() + 0.1 + 0.55 * level.random.nextDouble();
-        level.sendParticles(BLUE, pos.getX() + 0.5, y, pos.getZ() + z, 4, 0.3, 0.02, 0.01, 0);
+
+        double phase = (ticks % 48) / 48.0;
+        double scanZ = pos.getZ() + 0.08 + phase * 0.84;
+        double scanY = pos.getY() + 1.0 / 16.0 + 0.015;
+        for (int i = 0; i < 8; i++) {
+            double x = pos.getX() + 0.08 + i * 0.12;
+            level.sendParticles(CYAN, x, scanY, scanZ, 1, 0.006, 0.006, 0.006, 0);
+        }
+
+        if (ticks % 3 == 0) {
+            double x = pos.getX() + 0.08 + level.random.nextDouble() * 0.84;
+            double z = pos.getZ() + 0.08 + level.random.nextDouble() * 0.84;
+            double y = pos.getY() + 0.08 + level.random.nextDouble() * 0.42;
+            level.sendParticles(BLUE, x, y, z, 1, 0.015, 0.025, 0.015, 0);
+        }
+
+        // Sparse, short-lived horizontal interference streaks give the mode a VHS signal feel
+        // without creating hundreds of permanent entities.
+        if (ticks % 20 == 0) {
+            double z = pos.getZ() + 0.1 + level.random.nextDouble() * 0.8;
+            double y = pos.getY() + 0.1 + level.random.nextDouble() * 0.35;
+            level.sendParticles(BLUE, pos.getX() + 0.5, y, z, 3, 0.28, 0.004, 0.003, 0);
+        }
     }
 
     void remove() {

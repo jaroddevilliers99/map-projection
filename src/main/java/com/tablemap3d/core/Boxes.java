@@ -8,6 +8,9 @@ import java.util.List;
  * all sides may be swallowed by any neighbouring box, which cuts the count a lot.
  */
 public final class Boxes {
+    /** Maximum voxels merged along any one axis; prevents long stretched block-display cuboids. */
+    public static final int MAX_BOX_EDGE = 4;
+
     private Boxes() {}
 
     /** Half-open box in voxel units. */
@@ -45,9 +48,9 @@ public final class Boxes {
                     int i = x + res * (z + res * y);
                     if (vox[i] == 0 || used[i]) continue;
                     int key = vox[i], x1 = x + 1, z1 = z + 1, y1 = y + 1;
-                    while (x1 < res && fits(vox, hidden, used, res, key, x1, y, z, x1 + 1, y + 1, z + 1)) x1++;
-                    while (z1 < res && fits(vox, hidden, used, res, key, x, y, z1, x1, y + 1, z1 + 1)) z1++;
-                    while (y1 < layers && fits(vox, hidden, used, res, key, x, y1, z, x1, y1 + 1, z1)) y1++;
+                    while (x1 < Math.min(res, x + MAX_BOX_EDGE) && fits(vox, hidden, used, res, key, x1, y, z, x1 + 1, y + 1, z + 1)) x1++;
+                    while (z1 < Math.min(res, z + MAX_BOX_EDGE) && fits(vox, hidden, used, res, key, x, y, z1, x1, y + 1, z1 + 1)) z1++;
+                    while (y1 < Math.min(layers, y + MAX_BOX_EDGE) && fits(vox, hidden, used, res, key, x, y1, z, x1, y1 + 1, z1)) y1++;
                     for (int b = y; b < y1; b++)
                         for (int c = z; c < z1; c++)
                             for (int a = x; a < x1; a++) used[a + res * (c + res * b)] = true;
